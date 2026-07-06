@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego Matemático 5to Básico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        body { font-family: 'Fredoka', sans-serif; background-color: #f0fdf4; }
+        .btn-game { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 8px 0px rgba(0,0,0,0.1); }
+        .btn-game:active { transform: translateY(8px); box-shadow: 0 0px 0px rgba(0,0,0,0.1); }
+        .hidden-btn { opacity: 0; transform: scale(0); pointer-events: none; }
+        .option-card { cursor: pointer; transition: all 0.2s; border: 4px solid #e0e7ff; }
+        .option-card:hover { transform: scale(1.02); border-color: #6366f1; background-color: #e0e7ff; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col relative">
+
+    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <h1 class="text-[7vw] font-black text-indigo-200 uppercase tracking-tighter text-center leading-none">
+            Excelente<br>Quinto Básico
+        </h1>
+    </div>
+
+    <header class="bg-indigo-600/90 backdrop-blur-md text-white p-4 shadow-lg flex justify-between items-center z-20">
+        <h1 class="text-2xl font-bold flex items-center gap-2"><i class="ph-fill ph-target"></i> Desafío Matemático</h1>
+        <button onclick="reiniciarJuego()" class="bg-white/20 hover:bg-white/30 text-white font-bold py-2 px-4 rounded-xl border border-white/50 transition-all">
+            Reiniciar Juego
+        </button>
+    </header>
+
+    <div class="flex-1 p-6 grid grid-cols-4 gap-4 z-10" id="board"></div>
+
+    <div id="question-modal" class="hidden fixed inset-0 bg-slate-900/90 z-50 flex items-center justify-center p-6 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-4xl shadow-2xl border-8 border-indigo-400">
+            <h2 id="modal-category" class="text-xl font-bold text-indigo-500 uppercase mb-4 border-b pb-2"></h2>
+            <div id="modal-content" class="text-2xl font-medium text-slate-800 mb-8 leading-relaxed"></div>
+            <button onclick="closeModal()" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-4 rounded-2xl text-xl">
+                ¡Volver al tablero!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const gameData = [
+            { id: 'secuencia', title: 'Secuencias', color: 'bg-blue-500', questions: [
+                { pts: 100, text: "En la secuencia: 12, 18, 24, 30... ¿Cuál es el valor del octavo término?", options: ["A) 36", "B) 42", "C) 48", "D) 54"], correct: 0 },
+                { pts: 200, text: "Momento de pausa activa: ¡Todos de pie a estirar las manos y mover los hombros!", options: ["¡A estirar!"], correct: 0 },
+                { pts: 300, text: "Dada la siguiente secuencia: 32, 39, 46, 53... ¿Cuál es el décimo término?", options: ["A) 88", "B) 91", "C) 95", "D) 99"], correct: 2 },
+                { pts: 400, text: "Pregunta sobre dudas: ¿Qué concepto matemático les resultó más difícil hoy?", options: ["Comentar en grupo"], correct: 0 },
+                { pts: 500, text: "¡Momento de reflexión! ¿Qué es lo que más me gustó de esta unidad de evaluación?", options: ["Compartir ideas"], correct: 0 },
+                { pts: 600, text: "Pregunta personal: ¿Cuál es su juego favorito de la semana?", options: ["Contar experiencias"], correct: 0 }
+            ]},
+            { id: 'ecuacion', title: 'Ecuaciones', color: 'bg-red-500', questions: [
+                { pts: 100, text: "¿Cuál de las siguientes opciones representa correctamente la solución de una ecuación al reemplazar la x?", options: ["A) 7+x=15 (x=7)", "B) x-4=8 (x=12)", "C) 21-x=10 (x=10)", "D) x+10=2 (x=9)"], correct: 1 },
+                { pts: 200, text: "Martín tiene dinero. Después de recibir $2.000 más, tiene $7.500. ¿Cuál ecuación lo representa?", options: ["A) x-2.000=7.500", "B) 2.000+7.500=x", "C) x+2.000=7.500", "D) x+7.500=2.000"], correct: 2 },
+                { pts: 300, text: "¿Para qué valor de x se cumple que x - 50 = 34 - 6?", options: ["A) x=84", "B) x=78", "C) x=72", "D) x=58"], correct: 1 },
+                { pts: 400, text: "¿Cuál de las siguientes ecuaciones tiene como solución y = 6?", options: ["A) y+2=10", "B) y+3=12", "C) y-4=2", "D) y-5=0"], correct: 2 },
+                { pts: 500, text: "¡Momento de pausa activa! Vamos a realizar 5 saltos hacia adelante.", options: ["¡A saltar!"], correct: 0 },
+                { pts: 600, text: "Duda de evaluación: ¿Hay algún tema que quieran repasar mañana?", options: ["Debatir dudas"], correct: 0 }
+            ]},
+            { id: 'plano', title: 'P. Cartesiano', color: 'bg-green-500', questions: [
+                { pts: 100, text: "En el plano: M(1,4), P(2,3), R(2,1), N(4,4), Q(5,2). ¿Cuál es la coordenada del punto R?", options: ["A) (2,1)", "B) (2,3)", "C) (1,2)", "D) (3,2)"], correct: 0 },
+                { pts: 200, text: "En un prisma: ¿Cuál par de caras son perpendiculares entre ellas?", options: ["A) ABCD con HGFE", "B) ABFE con HGCD", "C) ABCD con BCGF", "D) ADHE con BCGF"], correct: 2 },
+                { pts: 300, text: "Triángulo ABC (A(6,5), B(2,7), C(1,2)). Si se refleja con eje x=8, ¿cuál es C'?", options: ["A) (2,15)", "B) (15,2)", "C) (14,2)", "D) (1,2)"], correct: 1 },
+                { pts: 400, text: "Pregunta personal: ¿A quién le gusta jugar fútbol?", options: ["Contar experiencias"], correct: 0 },
+                { pts: 500, text: "Pregunta personal: ¿A quién le gusta bailar?", options: ["Contar experiencias"], correct: 0 },
+                { pts: 600, text: "¡Momento de reflexión! ¿Qué es lo que más me gustó de la unidad?", options: ["Compartir ideas"], correct: 0 }
+            ]},
+            { id: 'medida', title: 'U. de Medida', color: 'bg-yellow-600', questions: [
+                { pts: 100, text: "¿En cuál es más adecuado usar centímetro?", options: ["A) Largo de un río", "B) Grosor de un libro", "C) Diámetro de la tierra", "D) Altura de un edificio"], correct: 1 },
+                { pts: 200, text: "¿Para cuál objeto es más apropiado usar metros?", options: ["A) Ancho de un televisor", "B) Tamaño de un virus", "C) Ancho de un puente", "D) Largo de un notebook"], correct: 2 },
+                { pts: 300, text: "Automóvil avanza 7.000 metros. ¿Distancia en kilómetros?", options: ["A) 0,7 km", "B) 7 km", "C) 70 km", "D) 700 km"], correct: 1 },
+                { pts: 400, text: "Altura triángulo es 3 metros. ¿Altura en centímetros?", options: ["A) 300 cm", "B) 30 cm", "C) 3 cm", "D) 0,3 cm"], correct: 0 },
+                { pts: 500, text: "Rectángulo perímetro 50 cm, lado mayor 16 cm. ¿Medida lado menor?", options: ["A) 15 cm", "B) 12 cm", "C) 10 cm", "D) 9 cm"], correct: 3 },
+                { pts: 600, text: "Cuadrado perímetro 20 cm. ¿Área del cuadrado?", options: ["A) 5 cm²", "B) 20 cm²", "C) 25 cm²", "D) 100 cm²"], correct: 2 }
+            ]}
+        ];
+
+        function buildBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            gameData.forEach((colData, catIdx) => {
+                const col = document.createElement('div');
+                col.className = 'flex flex-col gap-3';
+                col.innerHTML = `<div class="${colData.color} text-white font-bold text-center py-4 rounded-xl shadow-md h-20 flex items-center justify-center">${colData.title}</div>`;
+                
+                colData.questions.forEach((q, qIdx) => {
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game ${colData.color} text-white font-black text-2xl py-6 rounded-xl w-full hover:scale-105`;
+                    btn.innerText = q.pts;
+                    btn.onclick = (e) => {
+                        openModal(catIdx, qIdx);
+                        e.target.classList.add('hidden-btn');
+                    };
+                    col.appendChild(btn);
+                });
+                board.appendChild(col);
+            });
+        }
+
+        function openModal(c, q) {
+            const data = gameData[c].questions[q];
+            document.getElementById('modal-category').innerText = gameData[c].title;
+            document.getElementById('modal-content').innerHTML = `
+                <p class="mb-6">${data.text}</p>
+                <div class='grid grid-cols-1 gap-4'>
+                    ${data.options.map((o, idx) => `<div class='option-card border-4 p-4 rounded-xl font-bold' onclick="checkAnswer(this, ${idx}, ${data.correct})">${o}</div>`).join('')}
+                </div>
+            `;
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function checkAnswer(el, selected, correct) {
+            if (selected === correct) {
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                el.style.backgroundColor = '#22c55e';
+                el.style.color = 'white';
+                setTimeout(() => closeModal(), 1000);
+            } else {
+                el.style.backgroundColor = '#ef4444';
+                el.style.color = 'white';
+                setTimeout(() => {
+                    el.style.backgroundColor = 'white';
+                    el.style.color = '#1e293b';
+                }, 500);
+            }
+        }
+
+        function closeModal() { document.getElementById('question-modal').classList.add('hidden'); }
+        function reiniciarJuego() { buildBoard(); }
+        
+        buildBoard();
+    </script>
+</body>
+</html>
